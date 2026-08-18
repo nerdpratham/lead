@@ -40,6 +40,7 @@ const icons = {
   setup: 'M4 7l8-4 8 4-8 4-8-4zm0 5l8 4 8-4M4 17l8 4 8-4',
   search: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
   bell: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
+  chevronLeft: 'M15 19l-7-7 7-7',
 }
 
 // ─── module cards shown in the main area ────────────────────────────────────────
@@ -134,6 +135,10 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
   // Remember the current tab across page refreshes.
   const [active, setActive] = useState(() => localStorage.getItem('leadops_tab') ?? 'dashboard')
   useEffect(() => { localStorage.setItem('leadops_tab', active) }, [active])
+
+  // Sidebar starts collapsed to icons; hovering over it reveals the full menu.
+  const [hovered, setHovered] = useState(false)
+  const collapsed = !hovered
   const [demoNote, setDemoNote] = useState<string | null>(null)
 
   // Live lead stats for the tiles. Refreshed each time the dashboard is shown.
@@ -190,47 +195,56 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
     <div className="flex h-screen bg-gray-50 text-gray-900">
 
       {/* ── Sidebar ─────────────────────────────────────────────────────────── */}
-      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-gray-200 bg-white">
+      <aside
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={`relative hidden md:flex shrink-0 flex-col border-r border-gray-200 bg-white transition-[width] duration-200
+          ${collapsed ? 'w-20' : 'w-64'}`}
+      >
         {/* logo */}
-        <div className="flex items-center gap-2 px-6 h-16 border-b border-gray-100">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-400 to-orange-400 text-white font-bold">L</div>
-          <span className="text-lg font-bold tracking-tight">LeadOps</span>
+        <div className={`flex h-16 items-center gap-2 border-b border-gray-100 ${collapsed ? 'justify-center px-2' : 'px-6'}`}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-rose-400 to-orange-400 text-white font-bold">L</div>
+          {!collapsed && <span className="text-lg font-bold tracking-tight">LeadOps</span>}
         </div>
 
         {/* user profile */}
-        <div className="px-4 py-4 border-b border-gray-100">
-          <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-3">
+        <div className={`border-b border-gray-100 py-4 ${collapsed ? 'px-2' : 'px-4'}`}>
+          <div className={`flex items-center rounded-xl bg-gray-50 p-3 ${collapsed ? 'justify-center' : 'gap-3'}`}>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-400 to-orange-400 text-white font-semibold">
               {initials(name)}
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
-              <span
-                className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize
-                  ${isAdmin ? 'bg-orange-100 text-orange-600' : 'bg-sky-100 text-sky-600'}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${isAdmin ? 'bg-orange-500' : 'bg-sky-500'}`} />
-                {role}
-              </span>
-            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
+                <span
+                  className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize
+                    ${isAdmin ? 'bg-orange-100 text-orange-600' : 'bg-sky-100 text-sky-600'}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${isAdmin ? 'bg-orange-500' : 'bg-sky-500'}`} />
+                  {role}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
-          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Menu</p>
+        <nav className={`flex-1 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`}>
+          {!collapsed && <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Menu</p>}
           <ul className="flex flex-col gap-1">
             {navItems.map(item => (
               <li key={item.key}>
                 <button
                   onClick={() => openModule(item)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
+                  title={collapsed ? item.label : undefined}
+                  className={`flex w-full items-center rounded-xl py-2.5 text-sm font-medium transition
+                    ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}
                     ${active === item.key
                       ? 'bg-gradient-to-r from-rose-50 to-orange-50 text-orange-600'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                 >
-                  <Icon d={item.icon} className={`h-5 w-5 ${active === item.key ? 'text-orange-500' : 'text-gray-400'}`} />
-                  {item.label}
+                  <Icon d={item.icon} className={`h-5 w-5 shrink-0 ${active === item.key ? 'text-orange-500' : 'text-gray-400'}`} />
+                  {!collapsed && item.label}
                 </button>
               </li>
             ))}
@@ -241,10 +255,12 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
         <div className="border-t border-gray-100 p-3">
           <button
             onClick={onSignOut}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-red-50 hover:text-red-600"
+            title={collapsed ? 'Sign out' : undefined}
+            className={`flex w-full items-center rounded-xl py-2.5 text-sm font-medium text-gray-600 transition hover:bg-red-50 hover:text-red-600
+              ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}`}
           >
-            <Icon d={icons.signout} className="h-5 w-5" />
-            Sign out
+            <Icon d={icons.signout} className="h-5 w-5 shrink-0" />
+            {!collapsed && 'Sign out'}
           </button>
         </div>
       </aside>
