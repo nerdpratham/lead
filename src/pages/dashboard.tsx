@@ -4,6 +4,8 @@ import type { AuthUser, Lead } from '../lib/api'
 import Leads from './leads'
 import Catalog from './catalog'
 import Reports from './reports'
+import Team from './team'
+import NotificationBell from '../components/NotificationBell'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -180,11 +182,14 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
           loaded: true,
         })
       })
-      .catch(() => setStats(s => ({ ...s, loaded: true })))
+      .catch(() => setStats({
+        total: 0, active: 0, conversion: 0, converted: 0, weekAdded: 0,
+        spark: [], counts: { submitted: 0, inProcess: 0, dead: 0 }, loaded: false,
+      }))
   }, [active])
 
   // These keys render real views; everything else is a demo placeholder.
-  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'leads', 'setup', 'reports'])
+  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'leads', 'setup', 'reports', 'team'])
 
   function openModule(m: { key: string; label?: string; title?: string }) {
     setActive(m.key)
@@ -283,10 +288,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
                 className="w-56 rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-transparent focus:ring-2 focus:ring-orange-300"
               />
             </div>
-            <button className="relative rounded-xl border border-gray-200 bg-white p-2 text-gray-500 transition hover:bg-gray-50">
-              <Icon d={icons.bell} className="h-5 w-5" />
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
-            </button>
+            <NotificationBell />
             {/* mobile sign out (sidebar hidden on small screens) */}
             <button onClick={onSignOut} className="md:hidden rounded-xl border border-gray-200 bg-white p-2 text-gray-500 hover:bg-gray-50">
               <Icon d={icons.signout} className="h-5 w-5" />
@@ -300,6 +302,8 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
           <Catalog />
         ) : active === 'reports' ? (
           <Reports />
+        ) : active === 'team' ? (
+          <Team />
         ) : (
         <div className="mx-auto max-w-6xl px-6 py-6">
           {demoNote && (

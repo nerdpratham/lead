@@ -37,7 +37,9 @@ export type Lead = {
 }
 
 // Base URL of the backend. Override with VITE_API_URL in a .env file if needed.
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+export const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+
+export type Notification = { id: string; userId: string; leadId: string | null; message: string; isRead: boolean; createdAt: string }
 
 const TOKEN_KEY = 'leadops_token'
 

@@ -41,6 +41,7 @@ export default function Reports() {
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load reports.')
+      setLeads([]) // don't let the chart keep showing a previous fetch's data behind the error
     } finally {
       setLoading(false)
     }

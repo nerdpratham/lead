@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { Lead } from '../lib/api'
+import type { Lead, EmployeeUser } from '../lib/api'
 
 // Fixed status options.
 const STATUSES = ['Submitted', 'In Process', 'Dead'] as const
@@ -12,7 +12,6 @@ const STATUS_STYLES: Record<string, string> = {
 }
 const statusStyle = (name: string | null | undefined) => STATUS_STYLES[name ?? ''] ?? 'bg-gray-100 text-gray-600 border-gray-200'
 const fmt = (ts: string) => new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-const userLabel = (u?: { userName: string | null; email: string } | null) => (u ? u.userName || u.email : '—')
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300'
 const emptyForm = { plantName: '', city: '', contactName: '', verticalName: '', sectorName: '', assignedToName: '', remark: '', statusName: 'Submitted' }
@@ -21,6 +20,7 @@ export default function Leads({ isAdmin = false }: { isAdmin?: boolean }) {
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [employees, setEmployees] = useState<EmployeeUser[]>([])
 
   const [form, setForm] = useState({ ...emptyForm })
   const [creating, setCreating] = useState(false)
@@ -40,6 +40,15 @@ export default function Leads({ isAdmin = false }: { isAdmin?: boolean }) {
     }
   }
   useEffect(() => { load() }, [])
+
+  // Employees, for the assignment dropdown — keyed by email so two people who
+  // happen to share a name can never be confused with each other.
+  useEffect(() => {
+    api<{ users: EmployeeUser[] }>('/users', { auth: true })
+      .then(({ users }) => setEmployees(users))
+      .catch(() => {})
+  }, [])
+  const employeeLabel = (u: EmployeeUser) => `${u.userName || u.email} — ${u.email}`
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(prev => ({ ...prev, [k]: e.target.value }))
@@ -68,6 +77,19 @@ export default function Leads({ isAdmin = false }: { isAdmin?: boolean }) {
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update status.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  async function reassign(id: string, assignedToUserId: string) {
+    setSavingId(id)
+    try {
+      const { lead } = await api<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', auth: true, body: { assignedToUserId: assignedToUserId || null } })
+      setLeads(prev => prev.map(l => (l.id === id ? lead : l)))
+      setError(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not reassign lead.')
     } finally {
       setSavingId(null)
     }
@@ -108,7 +130,13 @@ export default function Leads({ isAdmin = false }: { isAdmin?: boolean }) {
           {field('Contact', 'contactName', 'Contact person name')}
           {field('Vertical', 'verticalName', 'e.g. AI Automation')}
           {field('Sector', 'sectorName', 'e.g. Steel')}
-          {field('Assign to', 'assignedToName', 'Employee name or email')}
+          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
+            Assign to
+            <select value={form.assignedToName} onChange={set('assignedToName')} className={inputCls}>
+              <option value="">Unassigned</option>
+              {employees.map(u => <option key={u.id} value={u.email}>{employeeLabel(u)}</option>)}
+            </select>
+          </label>
           <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
             Status
             <select value={form.statusName} onChange={set('statusName')} className={inputCls}>
@@ -172,7 +200,17 @@ export default function Leads({ isAdmin = false }: { isAdmin?: boolean }) {
                         {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                     </td>
-                    <td className="px-3 py-3 text-xs text-gray-600">{userLabel(lead.assignedToUser)}</td>
+                    <td className="px-3 py-3 text-xs text-gray-600">
+                      <select
+                        value={lead.assignedToUserId ?? ''}
+                        disabled={savingId === lead.id}
+                        onChange={e => reassign(lead.id, e.target.value)}
+                        className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60"
+                      >
+                        <option value="">Unassigned</option>
+                        {employees.map(u => <option key={u.id} value={u.id}>{u.userName || u.email}</option>)}
+                      </select>
+                    </td>
                     <td className="px-3 py-3 text-xs text-gray-500">{fmt(lead.updatedAt)}</td>
                     {isAdmin && (
                       <td className="px-3 py-3 text-right">
